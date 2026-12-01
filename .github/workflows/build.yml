@@ -1,5 +1,5 @@
 name: MAME Windows Builder
-run-name: MAME ${{ inputs.commit }} ${{ inputs.target }} v2.3 ${{ inputs.request_id }}
+run-name: MAME ${{ inputs.commit }} ${{ inputs.target }} v2.3.2 ${{ inputs.request_id }}
 on:
   workflow_dispatch:
     inputs:
@@ -37,12 +37,20 @@ jobs:
           msystem: UCRT64
           update: true
           install: git make diffutils patch mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-python mingw-w64-ucrt-x86_64-lld mingw-w64-ucrt-x86_64-llvm mingw-w64-ucrt-x86_64-llvm-tools mingw-w64-ucrt-x86_64-libc++ mingw-w64-ucrt-x86_64-sdl3
-      - name: Fetch and build
+      - name: Fetch source
         env:
           SOURCE_COMMIT: ${{ inputs.commit }}
           SOURCE_VERSION: ${{ inputs.version }}
           BUILD_TARGET: ${{ inputs.target }}
-        run: bash build.sh
+        run: bash build.sh fetch
+      - name: Compile MAME
+        env:
+          BUILD_TARGET: ${{ inputs.target }}
+        run: bash build.sh build
+      - name: Package MAME
+        env:
+          BUILD_TARGET: ${{ inputs.target }}
+        run: bash build.sh package
       - uses: actions/upload-artifact@v4
         if: success()
         with:
