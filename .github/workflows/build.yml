@@ -1,12 +1,21 @@
 name: MAME Windows Builder
+run-name: MAME ${{ inputs.commit }} ${{ inputs.target }} v2.3 ${{ inputs.request_id }}
 on:
   workflow_dispatch:
     inputs:
       version:
         description: Source version
         type: choice
-        options: [master, release]
+        options: [master, release, custom]
         default: master
+      commit:
+        description: Exact MAME commit
+        type: string
+        required: true
+      request_id:
+        description: Unique request ID
+        type: string
+        required: true
       target:
         description: Build target
         type: choice
@@ -30,6 +39,7 @@ jobs:
           install: git make diffutils patch mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-python mingw-w64-ucrt-x86_64-lld mingw-w64-ucrt-x86_64-llvm mingw-w64-ucrt-x86_64-llvm-tools mingw-w64-ucrt-x86_64-libc++ mingw-w64-ucrt-x86_64-sdl3
       - name: Fetch and build
         env:
+          SOURCE_COMMIT: ${{ inputs.commit }}
           SOURCE_VERSION: ${{ inputs.version }}
           BUILD_TARGET: ${{ inputs.target }}
         run: bash build.sh
