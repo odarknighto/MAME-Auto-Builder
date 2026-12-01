@@ -1,7 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root="$PWD"
-exec > >(tee "$root/build.log") 2>&1
+exec > >(tee -a "$root/build.log") 2>&1
+# Resolve actual MAME executable name, including older naming conventions.
+resolve_exe() {
+  local target="$1" candidate
+  if [[ "$target" == full ]]; then
+    candidate=mame.exe
+    [[ ! -f "$candidate" ]] || { printf '%s\n' "$candidate"; return; }
+  else
+    for candidate in "${target}.exe" "mame${target}.exe"; do
+      [[ ! -f "$candidate" ]] || { printf '%s\n' "$candidate"; return; }
+    done
+  fi
+  echo "ERROR: executable not found for target $target" >&2
+  ls -l *.exe >&2 || true
+  return 1
+}
+case "${1:-all}" in
+fetch)
 url=https://github.com/mamedev/mame.git
 ref=master
 if [[ -z "${SOURCE_COMMIT:-}" && "${SOURCE_VERSION:-master}" == release ]]; then
@@ -21,6 +38,9 @@ else
   git clone --depth 1 --branch "$ref" "$url" source
   cd source
 fi
+;;
+build)
+cd source
 for p in "$root"/patches/*.patch; do
   [[ -f "$p" ]] || continue
   git apply --check "$p"
@@ -41,13 +61,18 @@ if [[ -n "$sources" ]]; then
     [[ -f "$driver" ]] || { echo "Missing driver: $driver (choose a newer MAME version)"; exit 1; }
   done
   args+=("SUBTARGET=$target" "SOURCES=$sources")
-  exe="mame${target}.exe"
-else
-  exe=mame.exe
 fi
 make -j"${JOBS:-3}" "${args[@]}"
-[[ -f "$exe" ]]
+exe=$(resolve_exe "$target")
+echo "Built executable: $exe"
 ./"$exe" -validate
+;;
+package)
+cd source
+ref=$(git rev-parse HEAD)
+target=${BUILD_TARGET:-neogeo}
+exe=$(resolve_exe "$target")
+echo "Packaging executable: $exe"
 mkdir -p "$root/output"
 cp "$exe" COPYING "$root/output/"
 for d in bgfx artwork plugins language hash ctrlr; do
@@ -68,3 +93,11 @@ for ((i=0;i<10;i++)); do
   done
   [[ "$changed" == 1 ]] || break
 done
+;;
+all)
+bash "$0" fetch
+bash "$0" build
+bash "$0" package
+;;
+*) exit 2;;
+esac
