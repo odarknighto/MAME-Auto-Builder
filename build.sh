@@ -4,12 +4,23 @@ root="$PWD"
 exec > >(tee "$root/build.log") 2>&1
 url=https://github.com/mamedev/mame.git
 ref=master
-if [[ "${SOURCE_VERSION:-master}" == release ]]; then
+if [[ -z "${SOURCE_COMMIT:-}" && "${SOURCE_VERSION:-master}" == release ]]; then
   ref=$(git ls-remote --tags --refs "$url" 'refs/tags/mame*' | awk '{sub("refs/tags/", "", $2); if ($2 ~ /^mame[0-9]+$/) print $2}' | sort -V | tail -1)
   [[ -n "$ref" ]]
 fi
-git clone --depth 1 --branch "$ref" "$url" source
-cd source
+if [[ -n "${SOURCE_COMMIT:-}" ]]; then
+  [[ "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+  git init source
+  cd source
+  git remote add origin "$url"
+  git fetch --depth 1 origin "$SOURCE_COMMIT"
+  git checkout --detach FETCH_HEAD
+  [[ "$(git rev-parse HEAD)" == "$SOURCE_COMMIT" ]]
+  ref="$SOURCE_COMMIT"
+else
+  git clone --depth 1 --branch "$ref" "$url" source
+  cd source
+fi
 for p in "$root"/patches/*.patch; do
   [[ -f "$p" ]] || continue
   git apply --check "$p"
