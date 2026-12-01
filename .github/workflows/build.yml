@@ -1,0 +1,47 @@
+name: MAME Windows Builder
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Source version
+        type: choice
+        options: [master, release]
+        default: master
+      target:
+        description: Build target
+        type: choice
+        options: [neogeo, y2, neogeo_y2, full]
+        default: neogeo
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: git make diffutils patch mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-python mingw-w64-ucrt-x86_64-lld mingw-w64-ucrt-x86_64-llvm mingw-w64-ucrt-x86_64-llvm-tools mingw-w64-ucrt-x86_64-libc++ mingw-w64-ucrt-x86_64-sdl3
+      - name: Fetch and build
+        env:
+          SOURCE_VERSION: ${{ inputs.version }}
+          BUILD_TARGET: ${{ inputs.target }}
+        run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: mame-${{ inputs.target }}-${{ inputs.version }}-${{ github.run_number }}
+          path: output/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log-${{ github.run_number }}
+          path: build.log
+          if-no-files-found: ignore
